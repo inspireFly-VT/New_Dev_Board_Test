@@ -10,7 +10,13 @@ enum Band {
 	UHF
 };
 
+enum Radio_Type {
+	DIS, // 915MHz
+	GIS  // 490MHz
+};
+
 static enum Band current_band = UHF;
+static enum Radio_Type radio_type = DIS;
 
 static uint32_t uhf_frequency = 915000000UL;  // Default value
 static uint32_t sband_frequency = 2450000000UL; // Default value
@@ -22,7 +28,12 @@ static lr11xx_radio_pkt_params_lora_t g_lora_pkt;
 
 
 
+
+
 int radio_init(const void* ctx) {
+	const char* radio_type_name = (radio_type == DIS) ? "DIS" : "GIS";
+	printf("Attempting to initialize radio with default settings of: \nUHF Frequency: %lu\nSBAND Frequency: %lu\nRadio Type: %s\nPlease set modulation and frequency before sending. \r\n", uhf_frequency, sband_frequency, radio_type_name);
+
     lr11xx_hal_reset(ctx);  // Reset hal
 
     CHECK(lr11xx_system_set_reg_mode(ctx, LR11XX_SYSTEM_REG_MODE_DCDC)); // Set power delivery type
@@ -53,56 +64,11 @@ int radio_init(const void* ctx) {
 	return 0;
 
 	// End of default init
-
-
-//
-//    CHECK(lr11xx_radio_set_pkt_type(ctx, LR11XX_RADIO_PKT_TYPE_GFSK));  // Set modulation
-//    CHECK(lr11xx_radio_set_rf_freq(ctx, 915000000));  // Set Frequency
-//
-//    lr11xx_radio_pa_cfg_t pa = {
-//		.pa_sel = LR11XX_RADIO_PA_SEL_LP, // Low power
-//		.pa_reg_supply = LR11XX_RADIO_PA_REG_SUPPLY_VREG,
-//		.pa_duty_cycle = 0x04,
-//		.pa_hp_sel = 0x00,
-//	};  // Create default power amplifier configurations
-//
-//    CHECK(lr11xx_radio_set_pa_cfg(ctx, &pa)); // Load default power amplifier configurations
-//    CHECK(lr11xx_radio_set_tx_params(ctx, 0, LR11XX_RADIO_RAMP_48_US));   // 0 dBm (transmit parameters)
-//
-//    lr11xx_radio_mod_params_gfsk_t mod = {
-//		.br_in_bps = 4800,
-//		.pulse_shape = LR11XX_RADIO_GFSK_PULSE_SHAPE_BT_1,
-//		.bw_dsb_param = LR11XX_RADIO_GFSK_BW_19500,
-//		.fdev_in_hz = 5000,
-//	};  // Create modulation parameters
-//	CHECK(lr11xx_radio_set_gfsk_mod_params(ctx, &mod)); // Load in modulation parameters
-//
-////	g_pkt.preamble_len_in_bits = 32;
-////	g_pkt.preamble_detector = LR11XX_RADIO_GFSK_PREAMBLE_DETECTOR_MIN_8BITS;
-////	g_pkt
-//
-//	lr11xx_radio_pkt_params_gfsk_t default_g_pkt = {
-//		.preamble_len_in_bits = 32,
-//		.preamble_detector = LR11XX_RADIO_GFSK_PREAMBLE_DETECTOR_MIN_8BITS,
-//		.sync_word_len_in_bits = 32,
-//		.address_filtering = LR11XX_RADIO_GFSK_ADDRESS_FILTERING_DISABLE,
-//		.header_type = LR11XX_RADIO_GFSK_PKT_VAR_LEN,
-//		.pld_len_in_bytes = 255,
-//		.crc_type = LR11XX_RADIO_GFSK_CRC_2_BYTES,
-//		.dc_free = LR11XX_RADIO_GFSK_DC_FREE_WHITENING,
-//	};  // Create GFSK packet parameters
-//	g_pkt = default_g_pkt;
-//	CHECK(lr11xx_radio_set_gfsk_pkt_params(ctx, &g_pkt)); // Load GFSK packet parameters
-//
-//	uint8_t sync[8] = { 0x12, 0xAD, 0x34, 0xCB, 0, 0, 0, 0 };  // Create sync word
-//	CHECK(lr11xx_radio_set_gfsk_sync_word(ctx, sync));  // Load sync word
-//	CHECK(lr11xx_radio_set_gfsk_crc_params(ctx, 0x1D0F, 0x1021));  // Set gfsk cyclic redundancy check parameters
-//	CHECK(lr11xx_radio_set_gfsk_whitening_seed(ctx, 0x01FF));  // Set whitening seed
-//	CHECK(lr11xx_radio_set_rx_tx_fallback_mode(ctx, LR11XX_RADIO_FALLBACK_STDBY_RC)); // Set fallback mode
-//	return 0;
 }
 
 int radio_set_uhf(const void* ctx) {
+	printf("Setting radio to use UHF frequency of %lu \r\n", uhf_frequency);
+
     CHECK(lr11xx_system_set_standby(ctx, LR11XX_SYSTEM_STANDBY_CFG_RC));
     //CHECK(lr11xx_system_calibrate_image_in_mhz(ctx, 902, 928));   // image cal is for the sub-GHz path
     CHECK(lr11xx_radio_set_rf_freq(ctx, uhf_frequency));
@@ -121,6 +87,8 @@ int radio_set_uhf(const void* ctx) {
 }
 
 int radio_set_sband(const void* ctx) {
+	printf("Setting radio to use SBAND frequency of %lu \r\n", sband_frequency);
+
     CHECK(lr11xx_system_set_standby(ctx, LR11XX_SYSTEM_STANDBY_CFG_RC));
     CHECK(lr11xx_radio_set_rf_freq(ctx, sband_frequency));
 
@@ -133,10 +101,13 @@ int radio_set_sband(const void* ctx) {
     CHECK(lr11xx_radio_set_pa_cfg(ctx, &pa));  // Set and load power config for sband
     CHECK(lr11xx_radio_set_tx_params(ctx, -2, LR11XX_RADIO_RAMP_48_US));
 
+    current_band = S_BAND;
     return 0;
 }
 
 int radio_set_gfsk(const void* ctx) {
+	printf("Setting radio to use GFSK modulation \r\n");
+
 	CHECK(lr11xx_system_set_standby(ctx, LR11XX_SYSTEM_STANDBY_CFG_RC));
 	CHECK(lr11xx_radio_set_pkt_type(ctx, LR11XX_RADIO_PKT_TYPE_GFSK));
 
@@ -170,6 +141,8 @@ int radio_set_gfsk(const void* ctx) {
 }
 
 int radio_set_lora(const void* ctx) {
+	printf("Setting radio to use LoRA modulation \r\n");
+
 	CHECK(lr11xx_system_set_standby(ctx, LR11XX_SYSTEM_STANDBY_CFG_RC));
 	CHECK(lr11xx_radio_set_pkt_type(ctx, LR11XX_RADIO_PKT_TYPE_LORA));
 
@@ -214,24 +187,6 @@ int radio_send(const void* ctx, const uint8_t* buf) {
 	return -1;
 }
 
-int set_send_packet_length(const void* ctx, uint8_t length) {
-
-	printf("Updating packet length to %d \r\n", length);
-	if(	g_pkt_type == LR11XX_RADIO_PKT_TYPE_GFSK ) {
-		g_gfsk_pkt.pld_len_in_bytes = length;
-		CHECK(lr11xx_radio_set_gfsk_pkt_params(ctx, &g_gfsk_pkt));
-	}
-	else if( g_pkt_type == LR11XX_RADIO_PKT_TYPE_LORA ) {
-		g_lora_pkt.pld_len_in_bytes = length;
-		CHECK(lr11xx_radio_set_lora_pkt_params(ctx, &g_lora_pkt));
-	}
-	else {
-		return 1;
-	}
-
-    CHECK(lr11xx_system_clear_irq_status(ctx, LR11XX_SYSTEM_IRQ_ALL_MASK));
-	return 0;
-}
 
 // Returns: >0 = bytes received, 0 = timeout, -1 = SPI/driver error, -2 = CRC/header error
 int radio_receive(const void* ctx, uint8_t* buf, uint8_t max_len, uint32_t timeout_ms)
@@ -260,4 +215,61 @@ int radio_receive(const void* ctx, uint8_t* buf, uint8_t max_len, uint32_t timeo
     }
     return 0;
 }
+
+
+int radio_set_power(const void* ctx, uint32_t frequency, int8_t dbm) {
+	printf("Setting power to %d for frequency %lu \r\n", dbm, frequency);
+
+	const smtc_shield_lr11xx_pa_pwr_cfg_t* cfg = NULL;
+	if(radio_type == DIS){
+		cfg = smtc_shield_lr11xxdis_get_pa_pwr_cfg(frequency, dbm);
+
+	}
+	else if (radio_type == GIS){
+		cfg = smtc_shield_lr11xxgis_get_pa_pwr_cfg(frequency, dbm);
+	}
+
+	if(cfg == NULL) {
+		printf("Settings of frequency: %lu and dbm: %d are not supported \r\n", frequency, dbm);
+		return -1;
+	}
+
+    CHECK(lr11xx_radio_set_pa_cfg(ctx, &cfg->pa_config));
+    CHECK(lr11xx_radio_set_tx_params(ctx, cfg->power, LR11XX_RADIO_RAMP_48_US));
+    return 0;
+}
+
+
+int radio_set_send_packet_length(const void* ctx, uint8_t length) {
+
+	if(	g_pkt_type == LR11XX_RADIO_PKT_TYPE_GFSK ) {
+		printf("Updating packet length for GFSK to %d \r\n", length);
+		g_gfsk_pkt.pld_len_in_bytes = length;
+		CHECK(lr11xx_radio_set_gfsk_pkt_params(ctx, &g_gfsk_pkt));
+	}
+	else if( g_pkt_type == LR11XX_RADIO_PKT_TYPE_LORA ) {
+		printf("Updating packet length for LoRA to %d \r\n", length);
+		g_lora_pkt.pld_len_in_bytes = length;
+		CHECK(lr11xx_radio_set_lora_pkt_params(ctx, &g_lora_pkt));
+	}
+	else {
+		return 1;
+	}
+
+    CHECK(lr11xx_system_clear_irq_status(ctx, LR11XX_SYSTEM_IRQ_ALL_MASK));
+	return 0;
+}
+
+int radio_set_radio_type_915(){
+	printf("Setting radio type to DIS (915 MHz type) \r\n");
+	radio_type = DIS;
+	return 0;
+}
+
+int radio_set_radio_type_490(){
+	printf("Setting radio type to GIS (490 MHz type) \r\n");
+	radio_type = GIS;
+	return 0;
+}
+
 

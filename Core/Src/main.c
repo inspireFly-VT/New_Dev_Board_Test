@@ -98,6 +98,125 @@ int basic_receive(const void* radio, uint8_t* out_buffer, uint16_t max_len) {
 }
 
 
+int demo_send(const void* radio_context, int seconds) {
+
+	const uint8_t* message = (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ";
+
+	// Send message
+	printf("Transmitting over 915MHz for %d seconds with GFSK... \r\n", seconds);
+	radio_set_gfsk(radio_context);
+	radio_set_uhf(radio_context);
+	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
+
+	for(int i = 0; i < seconds * 2; i++){
+		int r = radio_send(radio_context, message);
+		printf("send=%d \r\n", r);
+
+		HAL_Delay(500);
+	}
+
+
+	printf("Transmitting over 915MHz for %d seconds with LORA... \r\n", seconds);
+	radio_set_lora(radio_context);
+	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
+
+	for(int i = 0; i < seconds * 2; i++){
+		int r = radio_send(radio_context, message);
+		printf("send=%d \r\n", r);
+
+		HAL_Delay(500);
+	}
+
+
+	printf("Transmitting over 2.4GHz for %d seconds with GFSK... \r\n", seconds);
+	radio_set_sband(radio_context);
+	radio_set_gfsk(radio_context);
+	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
+
+	for(int i = 0; i < seconds * 2; i++){
+		int r = radio_send(radio_context, message);
+		printf("send=%d \r\n", r);
+
+		HAL_Delay(500);
+	}
+
+
+	printf("Transmitting over 2.4GHz for %d seconds with LORA... \r\n", seconds);
+	radio_set_sband(radio_context);
+	radio_set_lora(radio_context);
+	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
+
+
+	for(int i = 0; i < seconds * 2; i++){
+		int r = radio_send(radio_context, message);
+		printf("send=%d \r\n", r);
+
+		HAL_Delay(500);
+	}
+
+	return 0;
+}
+
+
+int demo_receive(const void* radio_context, int seconds) {
+
+	printf("Receiving over 915MHz for %d seconds with GFSK... \r\n", seconds);
+	radio_set_gfsk(radio_context);
+	radio_set_uhf(radio_context);
+
+	printf("Attempting to receive message... \r\n");
+	for(int i = 0; i < seconds; i++){
+		uint8_t received[256];
+		int result = basic_receive(radio_context, received, sizeof(received));
+		if(result > 0) {
+		  printf("Received: %s \r\n", received);
+		}
+		HAL_Delay(500);
+	}
+
+
+	printf("Receiving over 915MHz for %d seconds with LORA... \r\n", seconds);
+	radio_set_lora(radio_context);
+	for(int i = 0; i < seconds; i++){
+		uint8_t received[256];
+		int result = basic_receive(radio_context, received, sizeof(received));
+		if(result > 0) {
+		  printf("Received: %s \r\n", received);
+		}
+		HAL_Delay(500);
+	}
+
+
+
+	printf("Receiving over 2.4GHz for %d seconds with GFSK... \r\n", seconds);
+	radio_set_sband(radio_context);
+	radio_set_gfsk(radio_context);
+	for(int i = 0; i < seconds; i++){
+		uint8_t received[256];
+		int result = basic_receive(radio_context, received, sizeof(received));
+		if(result > 0) {
+		  printf("Received: %s \r\n", received);
+		}
+		HAL_Delay(500);
+	}
+
+
+	printf("Receiving over 2.4GHz for %d seconds with LORA... \r\n", seconds);
+	radio_set_sband(radio_context);
+	radio_set_lora(radio_context);
+	for(int i = 0; i < seconds; i++){
+		uint8_t received[256];
+		int result = basic_receive(radio_context, received, sizeof(received));
+		if(result > 0) {
+		  printf("Received: %s \r\n", received);
+		}
+		HAL_Delay(500);
+	}
+
+	return 0;
+}
+
+
 
 /* USER CODE END 0 */
 
@@ -196,12 +315,13 @@ int main(void)
   radio_set_gfsk(&radio_context);
 
   const uint8_t* message = (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 103";
-  set_send_packet_length(&radio_context, strlen((const char*)message));
+  radio_set_send_packet_length(&radio_context, strlen((const char*)message));
 
 
   int on_off = 1;
 
   int counter = 0;
+  int dbm = -17;
   while (on_off)
   {
 	  printf("Hello World %d\r\n", counter);
@@ -215,63 +335,16 @@ int main(void)
 	  lr11xx_system_get_version(&radio_context, &version);
 	  printf("Version Test: hw=0x%02X type=0x%02X fw=0x%04X\r\n \n\n", version.hw, version.type, version.fw);
 
-	  HAL_Delay(500);
+	  //demo_receive(&radio_context, 8);
 
-	  // Send message
-	  printf("Transmitting over 915MHz for 5 seconds with GFSK... \r\n");
-	  radio_set_gfsk(&radio_context);
-	  radio_set_uhf(&radio_context);
-	  for(int i = 0; i < 10; i++){
-		  int r = radio_send(&radio_context, message);
-		  printf("send=%d \r\n", r);
-	//	  radio_send(&radio_context, (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 103");
-		  HAL_Delay(500);
-	  }
+//	  demo_send(&radio_context, 2);
 
+	  radio_send(&radio_context, message);
+	  HAL_Delay(1000);
 
-	  printf("Transmitting over 915MHz for 5 seconds with LORA... \r\n");
-	  radio_set_lora(&radio_context);
-	  for(int i = 0; i < 10; i++){
-		  int r = radio_send(&radio_context, message);
-		  printf("send=%d \r\n", r);
+	  radio_set_power(&radio_context, 915000000, dbm);
+	  dbm = dbm + 1;
 
-	//	  radio_send(&radio_context, (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 103");
-		  HAL_Delay(500);
-	  }
-
-
-
-
-	  printf("Transmitting over 2.4GHz for 5 seconds with GFSK... \r\n");
-	  radio_set_sband(&radio_context);
-	  radio_set_gfsk(&radio_context);
-	  for(int i = 0; i < 10; i++){
-		  int r = radio_send(&radio_context, message);
-		  printf("send=%d \r\n", r);
-
-	//	  radio_send(&radio_context, (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 103");
-		  HAL_Delay(500);
-	  }
-
-
-	  printf("Transmitting over 2.4GHz for 5 seconds with LORA... \r\n");
-	  radio_set_sband(&radio_context);
-	  radio_set_lora(&radio_context);
-	  for(int i = 0; i < 10; i++){
-		  int r = radio_send(&radio_context, message);
-		  printf("send=%d \r\n", r);
-
-	//	  radio_send(&radio_context, (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 103");
-		  HAL_Delay(500);
-	  }
-
-	  // Receiving message
-//	  printf("Attempting to receive message... \r\n");
-//	  uint8_t received[256];
-//	  int result = basic_receive(&radio_context, received, sizeof(received));
-//	  if(result > 0) {
-//		  printf("Received: %s \r\n", received);
-//	  }
 
 	  // End send message
 
