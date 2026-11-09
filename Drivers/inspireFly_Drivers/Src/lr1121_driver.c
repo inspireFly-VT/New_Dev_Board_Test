@@ -1,3 +1,8 @@
+/*
+ * Code developed by Michael Esser
+ * Core driver developed by Matthieu A., Benjamin Boulet
+ */
+
 
 #include "../Inc/lr1121_driver.h"
 #include <string.h>
@@ -19,20 +24,22 @@ static enum Band current_band = UHF;
 static enum Radio_Type radio_type = DIS;
 
 static uint32_t uhf_frequency = 915000000UL;  // Default value
-static uint32_t sband_frequency = 2450000000UL; // Default value
+static uint32_t sband_frequency = 2305000000UL; // Default value
 
 static lr11xx_radio_pkt_type_t g_pkt_type;
 
 static lr11xx_radio_pkt_params_gfsk_t g_gfsk_pkt;
 static lr11xx_radio_pkt_params_lora_t g_lora_pkt;
 
+static const smtc_shield_lr11xx_pa_pwr_cfg_t* uhf_power_config = NULL;
+static const smtc_shield_lr11xx_pa_pwr_cfg_t* sband_power_config = NULL;
 
 
 
 
 int radio_init(const void* ctx) {
 	const char* radio_type_name = (radio_type == DIS) ? "DIS" : "GIS";
-	printf("Attempting to initialize radio with default settings of: \nUHF Frequency: %lu\nSBAND Frequency: %lu\nRadio Type: %s\nPlease set modulation and frequency before sending. \r\n", uhf_frequency, sband_frequency, radio_type_name);
+	printf("\nAttempting to initialize radio with default settings of: \r\nBand: UHF\r\nUHF Frequency: %lu\r\nSBAND Frequency: %lu\r\nPower Level: -5dbm\r\nRadio Type: %s\r\nPlease set modulation and frequency before sending. \r\n\n", uhf_frequency, sband_frequency, radio_type_name);
 
     lr11xx_hal_reset(ctx);  // Reset hal
 
@@ -61,6 +68,15 @@ int radio_init(const void* ctx) {
     CHECK(lr11xx_system_clear_irq_status(ctx, LR11XX_SYSTEM_IRQ_ALL_MASK)); // Prepare interrupt functionality
 	CHECK(lr11xx_radio_set_rx_tx_fallback_mode(ctx, LR11XX_RADIO_FALLBACK_STDBY_RC)); // Set fallback mode
 
+	// Create default power configurations
+	uhf_power_config = smtc_shield_lr11xxdis_get_pa_pwr_cfg(915000000, -5);
+	sband_power_config = smtc_shield_lr11xxdis_get_pa_pwr_cfg(2400000000, -5);
+
+	// Load default uhf power config
+    CHECK(lr11xx_radio_set_pa_cfg(ctx, &uhf_power_config->pa_config));
+    CHECK(lr11xx_radio_set_tx_params(ctx, uhf_power_config->power, LR11XX_RADIO_RAMP_48_US));
+
+
 	return 0;
 
 	// End of default init
@@ -73,14 +89,14 @@ int radio_set_uhf(const void* ctx) {
     //CHECK(lr11xx_system_calibrate_image_in_mhz(ctx, 902, 928));   // image cal is for the sub-GHz path
     CHECK(lr11xx_radio_set_rf_freq(ctx, uhf_frequency));
 
-    lr11xx_radio_pa_cfg_t pa = {
-		.pa_sel = LR11XX_RADIO_PA_SEL_LP,
-		.pa_reg_supply = LR11XX_RADIO_PA_REG_SUPPLY_VREG,
-		.pa_duty_cycle = 0x04,
-		.pa_hp_sel = 0x00,
-	};
-    CHECK(lr11xx_radio_set_pa_cfg(ctx, &pa));  // Define and load power configuration
-    CHECK(lr11xx_radio_set_tx_params(ctx, 0, LR11XX_RADIO_RAMP_48_US));   // 0 dBm
+//    lr11xx_radio_pa_cfg_t pa = {
+//		.pa_sel = LR11XX_RADIO_PA_SEL_LP,
+//		.pa_reg_supply = LR11XX_RADIO_PA_REG_SUPPLY_VREG,
+//		.pa_duty_cycle = 0x04,
+//		.pa_hp_sel = 0x00,
+//	};
+    CHECK(lr11xx_radio_set_pa_cfg(ctx, &uhf_power_config->pa_config));  // Define and load power configuration
+    CHECK(lr11xx_radio_set_tx_params(ctx, uhf_power_config->power, LR11XX_RADIO_RAMP_48_US));   // 0 dBm
 
     current_band = UHF;
     return 0;
@@ -92,14 +108,14 @@ int radio_set_sband(const void* ctx) {
     CHECK(lr11xx_system_set_standby(ctx, LR11XX_SYSTEM_STANDBY_CFG_RC));
     CHECK(lr11xx_radio_set_rf_freq(ctx, sband_frequency));
 
-    lr11xx_radio_pa_cfg_t pa = {      // from the -2 dBm entry in your shield file. Copy the entry for your target power.
-		.pa_sel = LR11XX_RADIO_PA_SEL_HF,
-		.pa_reg_supply = LR11XX_RADIO_PA_REG_SUPPLY_VREG,
-		.pa_duty_cycle = 0x03,
-		.pa_hp_sel = 0x00,
-	};
-    CHECK(lr11xx_radio_set_pa_cfg(ctx, &pa));  // Set and load power config for sband
-    CHECK(lr11xx_radio_set_tx_params(ctx, -2, LR11XX_RADIO_RAMP_48_US));
+//    lr11xx_radio_pa_cfg_t pa = {      // from the -2 dBm entry in your shield file. Copy the entry for your target power.
+//		.pa_sel = LR11XX_RADIO_PA_SEL_HF,
+//		.pa_reg_supply = LR11XX_RADIO_PA_REG_SUPPLY_VREG,
+//		.pa_duty_cycle = 0x03,
+//		.pa_hp_sel = 0x00,
+//	};
+    CHECK(lr11xx_radio_set_pa_cfg(ctx, &sband_power_config->pa_config));  // Set and load power config for sband
+    CHECK(lr11xx_radio_set_tx_params(ctx, sband_power_config->power, LR11XX_RADIO_RAMP_48_US));
 
     current_band = S_BAND;
     return 0;
@@ -217,27 +233,47 @@ int radio_receive(const void* ctx, uint8_t* buf, uint8_t max_len, uint32_t timeo
 }
 
 
-int radio_set_power(const void* ctx, uint32_t frequency, int8_t dbm) {
-	printf("Setting power to %d for frequency %lu \r\n", dbm, frequency);
+int radio_set_sband_power(const void* ctx, int8_t dbm) {
+	printf("Setting power to %d for sband\r\n", dbm);
 
-	const smtc_shield_lr11xx_pa_pwr_cfg_t* cfg = NULL;
 	if(radio_type == DIS){
-		cfg = smtc_shield_lr11xxdis_get_pa_pwr_cfg(frequency, dbm);
+		sband_power_config = smtc_shield_lr11xxdis_get_pa_pwr_cfg(2405000000, dbm);
 
 	}
 	else if (radio_type == GIS){
-		cfg = smtc_shield_lr11xxgis_get_pa_pwr_cfg(frequency, dbm);
+		sband_power_config = smtc_shield_lr11xxgis_get_pa_pwr_cfg(2405000000, dbm);
 	}
 
-	if(cfg == NULL) {
-		printf("Settings of frequency: %lu and dbm: %d are not supported \r\n", frequency, dbm);
+	if(sband_power_config == NULL) {
+		printf("DBM of: %d is not supported \r\n", dbm);
 		return -1;
 	}
 
-    CHECK(lr11xx_radio_set_pa_cfg(ctx, &cfg->pa_config));
-    CHECK(lr11xx_radio_set_tx_params(ctx, cfg->power, LR11XX_RADIO_RAMP_48_US));
+    CHECK(lr11xx_radio_set_pa_cfg(ctx, &sband_power_config->pa_config));
+    CHECK(lr11xx_radio_set_tx_params(ctx, sband_power_config->power, LR11XX_RADIO_RAMP_48_US));
     return 0;
 }
+
+int radio_set_uhf_power(const void* ctx, int8_t dbm) {
+	printf("Setting power to %d for UHF\r\n", dbm);
+
+	if(radio_type == DIS){
+		uhf_power_config = smtc_shield_lr11xxdis_get_pa_pwr_cfg(915000000, dbm);
+
+	}
+	else if (radio_type == GIS){
+		uhf_power_config = smtc_shield_lr11xxgis_get_pa_pwr_cfg(915000000, dbm);
+	}
+	if(uhf_power_config == NULL) {
+		printf("DBM of: %d is not supported \r\n", dbm);
+		return -1;
+	}
+
+    CHECK(lr11xx_radio_set_pa_cfg(ctx, &uhf_power_config->pa_config));
+    CHECK(lr11xx_radio_set_tx_params(ctx, uhf_power_config->power, LR11XX_RADIO_RAMP_48_US));
+    return 0;
+}
+
 
 
 int radio_set_send_packet_length(const void* ctx, uint8_t length) {
@@ -257,6 +293,22 @@ int radio_set_send_packet_length(const void* ctx, uint8_t length) {
 	}
 
     CHECK(lr11xx_system_clear_irq_status(ctx, LR11XX_SYSTEM_IRQ_ALL_MASK));
+	return 0;
+}
+
+int radio_update_uhf_frequency(const void* ctx, uint32_t frequency){
+	printf("Updating UHF frequency to %lu \r\n", frequency);
+	uhf_frequency = frequency;
+	radio_set_uhf(ctx);
+
+	return 0;
+}
+
+int radio_update_sband_frequency(const void* ctx, uint32_t frequency){
+	printf("Updating sband frequency to %lu \r\n", frequency);
+	sband_frequency = frequency;
+	radio_set_sband(ctx);
+
 	return 0;
 }
 

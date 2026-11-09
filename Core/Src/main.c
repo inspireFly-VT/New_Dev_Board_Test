@@ -1,3 +1,8 @@
+/*
+ * Code developed by Michael Esser
+ *
+*/
+
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************
@@ -31,6 +36,7 @@
 #include "lr11xx_regmem.h"
 
 #include "../../Drivers/inspireFly_Drivers/Inc/lr1121_driver.h"
+#include "../../Drivers/inspireFly_Drivers/Inc/lr1121_demo_and_tests.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -76,146 +82,6 @@ static void MX_USART3_UART_Init(void);
 
 #define CHECK(x) do { if ((x) != LR11XX_STATUS_OK) { printf("FAIL line %d\r\n", __LINE__); return -1; } } while (0)
 #define SHOW_ERR(tag) do { uint16_t e; lr11xx_system_get_errors(ctx, &e); printf(tag ": errors=0x%04X\r\n", e); } while (0)
-
-
-int basic_receive(const void* radio, uint8_t* out_buffer, uint16_t max_len) {
-
-	int n = radio_receive(radio, out_buffer, max_len - 1, 2500);
-
-	if (n > 0) {
-		out_buffer[n] = 0;
-		printf("RX %d bytes: %s\r\n", n, out_buffer);
-		return n;
-	}
-	else if (n == 0){
-	  printf("no packet\r\n");
-	}
-	else if (n == -2){
-	  printf("CRC/header error\r\n");
-	}
-
-	return n;
-}
-
-
-int demo_send(const void* radio_context, int seconds) {
-
-	const uint8_t* message = (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ";
-
-	// Send message
-	printf("Transmitting over 915MHz for %d seconds with GFSK... \r\n", seconds);
-	radio_set_gfsk(radio_context);
-	radio_set_uhf(radio_context);
-	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
-
-	for(int i = 0; i < seconds * 2; i++){
-		int r = radio_send(radio_context, message);
-		printf("send=%d \r\n", r);
-
-		HAL_Delay(500);
-	}
-
-
-	printf("Transmitting over 915MHz for %d seconds with LORA... \r\n", seconds);
-	radio_set_lora(radio_context);
-	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
-
-	for(int i = 0; i < seconds * 2; i++){
-		int r = radio_send(radio_context, message);
-		printf("send=%d \r\n", r);
-
-		HAL_Delay(500);
-	}
-
-
-	printf("Transmitting over 2.4GHz for %d seconds with GFSK... \r\n", seconds);
-	radio_set_sband(radio_context);
-	radio_set_gfsk(radio_context);
-	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
-
-	for(int i = 0; i < seconds * 2; i++){
-		int r = radio_send(radio_context, message);
-		printf("send=%d \r\n", r);
-
-		HAL_Delay(500);
-	}
-
-
-	printf("Transmitting over 2.4GHz for %d seconds with LORA... \r\n", seconds);
-	radio_set_sband(radio_context);
-	radio_set_lora(radio_context);
-	radio_set_send_packet_length(radio_context, strlen((const char*)message) );
-
-
-	for(int i = 0; i < seconds * 2; i++){
-		int r = radio_send(radio_context, message);
-		printf("send=%d \r\n", r);
-
-		HAL_Delay(500);
-	}
-
-	return 0;
-}
-
-
-int demo_receive(const void* radio_context, int seconds) {
-
-	printf("Receiving over 915MHz for %d seconds with GFSK... \r\n", seconds);
-	radio_set_gfsk(radio_context);
-	radio_set_uhf(radio_context);
-
-	printf("Attempting to receive message... \r\n");
-	for(int i = 0; i < seconds; i++){
-		uint8_t received[256];
-		int result = basic_receive(radio_context, received, sizeof(received));
-		if(result > 0) {
-		  printf("Received: %s \r\n", received);
-		}
-		HAL_Delay(500);
-	}
-
-
-	printf("Receiving over 915MHz for %d seconds with LORA... \r\n", seconds);
-	radio_set_lora(radio_context);
-	for(int i = 0; i < seconds; i++){
-		uint8_t received[256];
-		int result = basic_receive(radio_context, received, sizeof(received));
-		if(result > 0) {
-		  printf("Received: %s \r\n", received);
-		}
-		HAL_Delay(500);
-	}
-
-
-
-	printf("Receiving over 2.4GHz for %d seconds with GFSK... \r\n", seconds);
-	radio_set_sband(radio_context);
-	radio_set_gfsk(radio_context);
-	for(int i = 0; i < seconds; i++){
-		uint8_t received[256];
-		int result = basic_receive(radio_context, received, sizeof(received));
-		if(result > 0) {
-		  printf("Received: %s \r\n", received);
-		}
-		HAL_Delay(500);
-	}
-
-
-	printf("Receiving over 2.4GHz for %d seconds with LORA... \r\n", seconds);
-	radio_set_sband(radio_context);
-	radio_set_lora(radio_context);
-	for(int i = 0; i < seconds; i++){
-		uint8_t received[256];
-		int result = basic_receive(radio_context, received, sizeof(received));
-		if(result > 0) {
-		  printf("Received: %s \r\n", received);
-		}
-		HAL_Delay(500);
-	}
-
-	return 0;
-}
-
 
 
 /* USER CODE END 0 */
@@ -281,7 +147,6 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 
-
   /*
    * Pins for LR1121 Dev Board Perspective
    * SCK = PA5
@@ -293,9 +158,6 @@ int main(void)
    * DIO9(IRQ) = PE11
    */
 
-
-  // Radio Init
-
   lr11xx_ctx_t radio_context = {
 		  .spi = &hspi1,
 		  .nss_port = GPIOF, .nss_pin = GPIO_PIN_13,
@@ -304,22 +166,23 @@ int main(void)
   };
   lr11xx_system_version_t version;
 
-
   // Radio Set up
   printf("Setting NSS high \r\n");
   HAL_GPIO_WritePin(radio_context.nss_port, radio_context.nss_pin, GPIO_PIN_SET);
 
 
   if (radio_init(&radio_context) != 0) { printf("init failed\r\n"); }
-  radio_set_uhf(&radio_context);
+
+  radio_set_sband(&radio_context);
   radio_set_gfsk(&radio_context);
+  //radio_set_sband_power(&radio_context, 10);
 
   const uint8_t* message = (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 103";
   radio_set_send_packet_length(&radio_context, strlen((const char*)message));
 
 
+  uint8_t receive_buffer[256];
   int on_off = 1;
-
   int counter = 0;
   int dbm = -17;
   while (on_off)
@@ -328,25 +191,16 @@ int main(void)
 	  counter++;
 
 
-	  //printf("BUSY=%d\r\n", HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_13));
-	  //printf("Toggling Reset... \r\n");
-	  //HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_3);
-
 	  lr11xx_system_get_version(&radio_context, &version);
 	  printf("Version Test: hw=0x%02X type=0x%02X fw=0x%04X\r\n \n\n", version.hw, version.type, version.fw);
 
-	  //demo_receive(&radio_context, 8);
-
-//	  demo_send(&radio_context, 2);
-
 	  radio_send(&radio_context, message);
-	  HAL_Delay(1000);
 
-	  radio_set_power(&radio_context, 915000000, dbm);
-	  dbm = dbm + 1;
+	  HAL_Delay(500);
 
+//	  radio_set_uhf_power(&radio_context, dbm);
+//	  dbm = dbm + 1;
 
-	  // End send message
 
     /* USER CODE END WHILE */
 
