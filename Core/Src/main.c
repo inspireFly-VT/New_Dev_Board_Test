@@ -175,29 +175,34 @@ int main(void)
 
   radio_set_sband(&radio_context);
   radio_set_gfsk(&radio_context);
+  radio_set_sband_power(&radio_context, -10);
   //radio_set_sband_power(&radio_context, 10);
 
-  const uint8_t* message = (const uint8_t*)"Hello World! abcdefghijklmNOPQRSTUVWXYZ 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 103";
-  radio_set_send_packet_length(&radio_context, strlen((const char*)message));
+//  const uint8_t* long_message = (const uint8_t*)"Hello World! This is a 256 character message written by Michael Esser for lr1121 testing purposes. 0 1 2 3 4 5 6 7 8 9 A B C D E F 10 11 12 13 14 15 16 17 18 19 1A 1B 1C 1D 1E 1F 20 21 22 23 24 25 26 27 28 29 2A 2B 2C 2D 2E 2F 30 31 32  End of the message!";
+  const uint8_t* short_message = (const uint8_t*)"Hello World! This is a short message written by Michael Esser for lr1121 testing purposes.";
+  radio_set_send_packet_length(&radio_context, strlen((const char*)short_message));
 
 
   uint8_t receive_buffer[256];
   int on_off = 1;
   int counter = 0;
-  int dbm = -17;
+  int total_bytes = 0;
   while (on_off)
   {
 	  printf("Hello World %d\r\n", counter);
 	  counter++;
 
+//	  lr11xx_system_get_version(&radio_context, &version);
+//	  printf("Version Test: hw=0x%02X type=0x%02X fw=0x%04X\r\n \n\n", version.hw, version.type, version.fw);
 
-	  lr11xx_system_get_version(&radio_context, &version);
-	  printf("Version Test: hw=0x%02X type=0x%02X fw=0x%04X\r\n \n\n", version.hw, version.type, version.fw);
+	  total_bytes += basic_receive(&radio_context, receive_buffer, strlen((const char*)short_message));
 
-	  radio_send(&radio_context, message);
 
-	  HAL_Delay(500);
+	  //radio_send(&radio_context, short_message);
 
+
+
+	  //HAL_Delay(500);
 //	  radio_set_uhf_power(&radio_context, dbm);
 //	  dbm = dbm + 1;
 
